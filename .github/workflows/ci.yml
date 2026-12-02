@@ -1,0 +1,48 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python: ["3.10", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - run: pip install -e ".[dev]"
+      - run: pytest -q
+
+  fuzz-demo:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -e ".[dev]"
+      - name: Fuzz the clean demo API (must pass)
+        run: |
+          python -m demo.library_api --port 5050 &
+          sleep 2
+          apifuzz demo/openapi.yaml --base-url http://127.0.0.1:5050 --allow-delete --junit reports/clean.xml --html reports/clean.html
+      - name: Fuzz the buggy demo API (must find bugs)
+        run: |
+          python -m demo.library_api --port 5051 --buggy &
+          sleep 2
+          set +e
+          apifuzz demo/openapi.yaml --base-url http://127.0.0.1:5051 --allow-delete --json reports/buggy.json --html reports/buggy.html
+          code=$?
+          set -e
+          test "$code" -eq 1 || { echo "expected the fuzzer to fail the build on the buggy API"; exit 1; }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: fuzz-reports
+          path: reports/

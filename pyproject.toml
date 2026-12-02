@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "apifuzz"
+version = "1.0.0"
+description = "Schema-driven contract and fuzz tester for OpenAPI 3 APIs"
+readme = "README.md"
+requires-python = ">=3.10"
+authors = [{ name = "Aanjaney Mishra" }]
+dependencies = ["requests>=2.31", "jsonschema[format-nongpl]>=4.20", "pyyaml>=6"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "flask>=3"]
+
+[project.scripts]
+apifuzz = "apifuzz.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["apifuzz*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = [".", "tests"]
